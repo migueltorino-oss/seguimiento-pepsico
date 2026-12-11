@@ -1408,8 +1408,33 @@ function calcObjFD() {
   if (!conObj.length || !OBJ) return null; // sin objetivo CCC no hay base para el objetivo FD
   const mes = conObj[conObj.length - 1];
   const cfg = D.objetivos[mes].fd, cfgCCC = D.objetivos[mes];
-  if (fdAbs(cfg)) armarNTFD(cfg);
   const mask = diaMask();
+  if (fdAbs(cfg)) {
+    // modo abs: cada taxonomia se reparte por resto mayor entre los vendedores, asi las columnas
+    // A/B/C/D cierran exactas con lo cargado y el total del vendedor es la suma de sus celdas
+    armarNTFD(cfg);
+    const porVendTax = new Map(), porVend = new Map();
+    for (const t of TAXOS_FD) {
+      const pares = [];
+      for (const eq of D.equipos) for (const v of eq.vends) {
+        let x = 0;
+        for (const e of (D.cartera[v.cod] || [])) {
+          if ((D.taxo[e[0]] || '') !== t) continue;
+          if (!enCartera(e, mask)) continue;
+          if (cliFiltroActivo() && !cliOk(e[0])) continue;
+          x += pesoFD(cfg, cfgCCC, t, v.cod);
+        }
+        pares.push([v.cod, x]);
+      }
+      const m = repartoEnteros(pares);
+      for (const [cod, n] of m) {
+        if (!porVendTax.has(cod)) porVendTax.set(cod, new Map());
+        porVendTax.get(cod).set(t, n);
+        porVend.set(cod, (porVend.get(cod) || 0) + n);
+      }
+    }
+    return { mes, pct: cfg, cfgCCC, porVend, porVendTax };
+  }
   const pares = [];
   for (const eq of D.equipos) for (const v of eq.vends) {
     let x = 0;
@@ -1523,7 +1548,9 @@ function kpisFD(eqs, fdInner) {
   // columna "Obj. FD" de la tarjeta "Objetivo Fully Digital por taxonomia", asi las dos lecturas cierran.
   // Desde 2026-09-14 (pedido del usuario) la fila muestra cantidades — FD logrados / objetivo FD —
   // en vez de porcentajes; los % quedan en el tooltip.
-  const objInt = OBJFD ? repartoEnteros(TAXOS_FD.map(t => [t, ofT[t]]), objFDVisible()) : null;
+  const objInt = !OBJFD ? null : OBJFD.porVendTax
+    ? new Map(TAXOS_FD.map(t => [t, eqs.reduce((a, eq) => a + eq.vends.reduce((b, v) => b + ((OBJFD.porVendTax.get(v.cod) || new Map()).get(t) || 0), 0), 0)]))
+    : repartoEnteros(TAXOS_FD.map(t => [t, ofT[t]]), objFDVisible());
   const porTax = OBJFD
     ? `<div class="fdtax">${TAXOS_FD.map(t => {
         const ob = fdLbl(t), base = ocInt.get(t) || 0, obj = objInt.get(t) || 0;
@@ -2036,6 +2063,7 @@ function cardFDGeneral(eqs) {
 // columna Obj. FD de las otras tablas) entre A/B/C/D segun el peso de su propia cartera, asi las
 // cuatro celdas suman exactamente el objetivo del vendedor y la fila Total cierra con el general.
 function objFDVendTax(cod) {
+  if (OBJFD && OBJFD.porVendTax) return OBJFD.porVendTax.get(cod) || new Map();
   const cfgCCC = OBJFD ? OBJFD.cfgCCC : null;
   const peso = {};
   for (const t of TAXOS_FD) peso[t] = 0;
