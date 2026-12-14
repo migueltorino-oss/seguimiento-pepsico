@@ -386,6 +386,11 @@ tbody tr.subt:hover td { background: var(--page); }
 .fdtax-tabla td.fdok { color: var(--good); font-weight: 650; }
 .fdtax-tabla td.fdval { color: #7a5af8; font-weight: 650; }
 .fdtax-tabla td.fdval0 { color: var(--muted, #98a2b3); }
+.fdtax-tabla td.fdtpav { background: color-mix(in srgb, #7a5af8 7%, transparent); }
+.fdtax-tabla td.fdtpav.ok { color: var(--good); }
+.fdtax-tabla.tpav-tabla th, .fdtax-tabla.tpav-tabla td { padding: 5px 2px; }
+.fdtax-tabla.tpav-tabla thead th { font-size: 8.5px; letter-spacing: 0; }
+.fdtax-tabla.tpav-tabla tbody td, .fdtax-tabla.tpav-tabla tfoot td { font-size: 12px; }
 @media (max-width: 780px) { .bt-tabla td.nom, .bt-tabla td.dir { max-width: 130px; } }
 /* batalla por cliente: 15 columnas y títulos largos (los importes dicen "c/IVA") → los
    encabezados se parten en dos líneas para que el ancho lo manden los números, no los títulos */
@@ -4342,7 +4347,8 @@ function cardObjTPTax(eqs) {
     const falta = Math.max(0, o - n), c = gtot ? ' gtot' : '';
     return `<td class="${c.trim()}">${fmt(o)}</td><td><b>${fmt(n)}</b></td>
       <td class="${falta ? 'fdfalta' : 'fdok'}">${falta ? fmt(falta) : '0 ✔'}</td>
-      <td class="${av ? 'fdval' : 'fdval0'}">${av ? fmt(av) : '–'}</td>`;
+      <td class="${av ? 'fdval' : 'fdval0'}">${av ? fmt(av) : '–'}</td>
+      <td class="fdtpav${n + av >= o && o > 0 ? ' ok' : ''}"><b>${fmt(n + av)}</b></td>`;
   };
   const suma = (f, k) => TAXOS_TP.reduce((a, t) => a + f[k][t], 0);
   const celdas = f => TAXOS_TP.map(t => trio(f.obj[t], f.tp[t], f.av[t])).join('')
@@ -4354,7 +4360,8 @@ function cardObjTPTax(eqs) {
       <span class="rol">Objetivo Tienda Perfecta por vendedor y taxonomía — ${D.labels[OBJTP.mes]}</span>
       <span class="cobm-sub">Por cada taxonomía: el <b>objetivo</b> de Tiendas Perfectas del vendedor, las que
         <b>ya son TP</b>, las que le <b>faltan</b> para llegar y las que están <b style="color:#7a5af8">a validar</b>
-        (ya cumplen portafolio y censo, solo les falta el OK del supervisor: suman a TP en cuanto se validen).
+        (ya cumplen portafolio y censo, solo les falta el OK del supervisor: suman a TP en cuanto se validen). <b>TP + val.</b> = Tiendas Perfectas + a validar
+        (en verde si con eso se llega al objetivo).
         Objetivo del distribuidor = ${TAXOS_TP.map(t => `<b>${t}</b> ${fmt(cfg[t] || 0)}`).join(' · ')} = <b>${fmt(totCfg)}</b> tiendas,
         prorrateado entre los vendedores de los equipos de ${esc(equiposTxt)} por la cantidad de clientes de cada
         taxonomía en su cartera (los genéricos no llevan objetivo TP): cada cliente de taxonomía T vale objetivo T /
@@ -4364,14 +4371,14 @@ function cardObjTPTax(eqs) {
         Total cierra con el objetivo general. Se reajusta solo con las altas y bajas; los filtros recortan el objetivo
         en la misma proporción.${score ? ` Puntaje promedio objetivo: <b>${score}</b>.` : ''}</span>
     </div>
-    <div class="tbl-scroll"><table class="fdtax-tabla">
-      <colgroup><col style="width:3.5%"><col style="width:13%">${TAXOS_TP.map(() => '<col><col><col><col>').join('')}<col><col><col><col></colgroup>
+    <div class="tbl-scroll"><table class="fdtax-tabla tpav-tabla">
+      <colgroup><col style="width:3%"><col style="width:12%">${TAXOS_TP.map(() => '<col><col><col><col><col>').join('')}<col><col><col><col><col></colgroup>
       <thead>
         <tr><th class="nom" rowspan="2">Cód.</th><th class="nom" rowspan="2">Vendedor</th>
-          ${TAXOS_TP.map(t => `<th colspan="4" class="grupo">Taxonomía ${t}</th>`).join('')}
-          <th colspan="4" class="grupo gtot">Total del vendedor</th></tr>
-        <tr>${TAXOS_TP.map(() => '<th title="Objetivo de Tiendas Perfectas">Obj.</th><th title="Tiendas Perfectas logradas">TP</th><th title="Tiendas que faltan para llegar al objetivo">Falta</th><th title="Tiendas que ya cumplen portafolio y censo y solo les falta la validación del supervisor para ser TP">A valid.</th>').join('')}
-          <th class="gtot" title="Objetivo total de Tiendas Perfectas">Obj.</th><th title="Tiendas Perfectas logradas en total">TP</th><th title="Tiendas que faltan para el objetivo total">Falta</th><th title="Tiendas que ya cumplen portafolio y censo y solo les falta la validación del supervisor para ser TP">A valid.</th></tr>
+          ${TAXOS_TP.map(t => `<th colspan="5" class="grupo">Taxonomía ${t}</th>`).join('')}
+          <th colspan="5" class="grupo gtot">Total del vendedor</th></tr>
+        <tr>${TAXOS_TP.map(() => '<th title="Objetivo de Tiendas Perfectas">Obj.</th><th title="Tiendas Perfectas logradas">TP</th><th title="Tiendas que faltan para llegar al objetivo">Falta</th><th title="Tiendas que ya cumplen portafolio y censo y solo les falta la validación del supervisor para ser TP">A valid.</th><th title="Tiendas Perfectas + las que solo falta validar: a cuánto se llega si se validan todas">TP+val.</th>').join('')}
+          <th class="gtot" title="Objetivo total de Tiendas Perfectas">Obj.</th><th title="Tiendas Perfectas logradas en total">TP</th><th title="Tiendas que faltan para el objetivo total">Falta</th><th title="Tiendas que ya cumplen portafolio y censo y solo les falta la validación del supervisor para ser TP">A valid.</th><th title="Tiendas Perfectas + las que solo falta validar: a cuánto se llega si se validan todas">TP+val.</th></tr>
       </thead>
       <tbody>${filas.map(f => `<tr class="${f.sub ? 'subt' : ''}">
         <td class="nom cod">${esc(f.cod)}</td><td class="nom">${esc(f.nom)}</td>${celdas(f)}</tr>`).join('')}</tbody>
