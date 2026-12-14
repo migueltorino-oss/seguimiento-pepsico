@@ -1662,7 +1662,7 @@ function renderKpis() {
     <div class="kpi destacado"><div class="klabel">Tienda Perfecta</div><div class="kval">${fmt(s.tp)}</div><div class="ksub">${idxs.length ? fmtPct(pct(s.tp, idxs.length)) : '—'} del universo · portaf. ≥80 + flag + Sup Ok</div></div>${kpiVsTP}
     <div class="kpi"><div class="klabel">Faltantes a validar</div><div class="kval">${fmt(s.aval)}</div><div class="ksub">cumplen portafolio y puntaje, falta el OK del supervisor</div></div>
     <div class="kpi"><div class="klabel">Falta portafolio</div><div class="kval">${fmt(s.portaf)}</div><div class="ksub">puntaje ≥80 y portafolio &lt;80: se ganan vendiendo infaltables</div></div>
-    <div class="kpi"><div class="klabel">Infaltables pendientes</div><div class="kval">${hayInfal() ? fmt(s.falt) : '—'}</div><div class="ksub">${hayInfal() ? 'SKU sin cumplir en ' + fmt(s.cfalt) + ' clientes de la selección' + (TPMES >= '2026-11' ? ' · se cumple con 3 unid. en el mes' : '') : 'sin foto de infaltables para ' + (D.labels[TPMES] || TPMES || '').toLowerCase()}</div></div>
+    <div class="kpi"><div class="klabel">Infaltables pendientes</div><div class="kval">${hayInfal() ? fmt(s.falt) : '—'}</div><div class="ksub">${hayInfal() ? 'infaltables sin cumplir en ' + fmt(s.cfalt) + ' clientes de la selección' + (TPMES >= '2026-11' ? ' · se cumple con 3 unid. en el mes' : '') : 'sin foto de infaltables para ' + (D.labels[TPMES] || TPMES || '').toLowerCase()}</div></div>
     <div class="kpi"><div class="klabel">Punt. promedio</div><div class="kval">${promVal}</div><div class="ksub">sobre ${fmt(s.cens)} censados${fc ? ' · censo al ' + fc.slice(8, 10) + '/' + fc.slice(5, 7) : ''}${promObj}</div></div>`;
     return;
   }
@@ -4196,7 +4196,7 @@ function aValidarDe(idxs) { return idxs.filter(i => catTP(i) === 'aval'); }
 function tpStats(idxs) {
   let tp = 0, aval = 0, revisar = 0, portaf = 0, ejec = 0, cens = 0, sumP = 0, falt = 0, cfalt = 0;
   for (const i of idxs) {
-    const nf = faltCli(i).length;
+    const nf = clavesFalt(i).size;
     if (nf) { falt += nf; cfalt++; }
     const c = catTP(i);
     if (c === 'sin') continue;
@@ -4232,7 +4232,7 @@ function celdasTP(s, uni, obj) {
 const tpNCols = () => 8 + (OBJTP ? 2 : 0);
 function tpThs() {
   const score = OBJTP ? OBJTP.score : null;
-  return `<th title="clientes de la cartera con día de visita">Universo</th>${OBJTP ? '<th title="objetivo de Tiendas Perfectas prorrateado por la cartera y taxonomía del vendedor">Obj. TP</th>' : ''}<th title="% portafolio ≥ 80 + flag Tienda Perfecta + validación del supervisor">TP</th><th title="Tiendas Perfectas / clientes de la cartera con día de visita">% TP sobre universo</th>${OBJTP ? '<th title="TP / objetivo">Avance vs objetivo</th>' : ''}<th title="cumple portafolio y puntaje pero le falta el OK del supervisor">Falta val. sup.</th><th title="puntaje de ejecución ≥ 80 pero portafolio &lt; 80: se gana vendiendo los infaltables">Falta portafolio</th><th title="SKU infaltables que los clientes todavía no compraron">Infalt. pend.</th><th>${score ? `Punt. prom. / obj. ${score}` : 'Punt. prom.'}</th>`;
+  return `<th title="clientes de la cartera con día de visita">Universo</th>${OBJTP ? '<th title="objetivo de Tiendas Perfectas prorrateado por la cartera y taxonomía del vendedor">Obj. TP</th>' : ''}<th title="% portafolio ≥ 80 + flag Tienda Perfecta + validación del supervisor">TP</th><th title="Tiendas Perfectas / clientes de la cartera con día de visita">% TP sobre universo</th>${OBJTP ? '<th title="TP / objetivo">Avance vs objetivo</th>' : ''}<th title="cumple portafolio y puntaje pero le falta el OK del supervisor">Falta val. sup.</th><th title="puntaje de ejecución ≥ 80 pero portafolio &lt; 80: se gana vendiendo los infaltables">Falta portafolio</th><th title="infaltables que los clientes todavía no cumplen (3 unidades en el mes; bolsa y tira del mismo producto cuentan como un solo infaltable)">Infalt. pend.</th><th>${score ? `Punt. prom. / obj. ${score}` : 'Punt. prom.'}</th>`;
 }
 function tpSub() {
   const fc = TPMES ? D.tpFechas[TPMES] : null;
@@ -4415,7 +4415,7 @@ function filasTPB() {
         cod: c[0], nom: titulo(c[1] || ''), dir: titulo(c[2] || ''),
         tax: D.taxo[i] || '—', sub: D.subr[i] >= 0 ? D.subramos[D.subr[i]] : '',
         t, port: t ? t[2] : -1, punt: t ? t[0] : -1, sup: t ? t[3] : -1,
-        cat: catTP(i), nf: faltCli(i).length,
+        cat: catTP(i), nf: clavesFalt(i).size,
         f80: t && t[5] != null ? t[5] : -1, nport: t && t[6] ? t[6] : 0,
       });
     }
@@ -4743,7 +4743,7 @@ function cardNVBatalla() {
 // pasado el tope se corta y queda un botón "+N más" con data-col=colId que el que llama re-renderiza
 function listaCliTP(idxs, q, conFalt, lim, colId) {
   const todos = idxs
-    .map(i => ({ i, c: D.clis[i], t: (TPM || {})[i], tax: D.taxo[i] || '', sub: D.subr[i] >= 0 ? D.subramos[D.subr[i]] : '', nf: faltCli(i).length }))
+    .map(i => ({ i, c: D.clis[i], t: (TPM || {})[i], tax: D.taxo[i] || '', sub: D.subr[i] >= 0 ? D.subramos[D.subr[i]] : '', nf: clavesFalt(i).size }))
     .filter(x => !q || (x.c[0] + ' ' + x.c[1] + ' ' + (x.c[2] || '') + ' ' + x.sub).toLowerCase().includes(q))
     .sort((a, b) => (b.t ? b.t[2] : -1) - (a.t ? a.t[2] : -1) || a.c[1].localeCompare(b.c[1]));
   if (!todos.length) return '<div class="vacio-det">— ninguno —</div>';
