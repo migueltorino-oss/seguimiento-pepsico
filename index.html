@@ -956,11 +956,7 @@ const EQUIPOS_OBJ = D.equipos;
 // "porVend": {"3": {"A":26,...}} en el mes (pedido del usuario 2026-12-30) = objetivo CCC FIJO por
 // vendedor y taxonomia: no se recalcula con altas/bajas. Los filtros de cliente/dia muestran la parte
 // proporcional de la cartera actual del propio vendedor (NV_CCC).
-const NV_CCC = {};
-for (const eq of D.equipos) for (const v of eq.vends) for (const e of (D.cartera[v.cod] || [])) {
-  const k = v.cod + '|' + (D.taxo[e[0]] || '');
-  NV_CCC[k] = (NV_CCC[k] || 0) + 1;
-}
+const NV_CCC = {}; // se llena en armarNT, que se rehace al cambiar la cartera del mes
 const pesoCli = (cfg, t, cod) => cfg.porVend && cod !== undefined
   ? (NV_CCC[cod + '|' + t] ? ((cfg.porVend[cod] || {})[t] || 0) / NV_CCC[cod + '|' + t] : 0)
   : cfg.modo === 'pct' ? (cfg[t] || 0) / 100 : (cfg[t] && NT[t] ? cfg[t] / NT[t] : 0);
@@ -971,9 +967,11 @@ const cfgEquipo = (cfg, sup) => (cfg.porEquipo && cfg.porEquipo[sup]) ? Object.a
 const NT = {};
 function armarNT() {
   for (const k of Object.keys(NT)) delete NT[k];
+  for (const k of Object.keys(NV_CCC)) delete NV_CCC[k];
   for (const eq of EQUIPOS_OBJ) for (const v of eq.vends) for (const e of (D.cartera[v.cod] || [])) {
     const t = D.taxo[e[0]] || '';
     NT[t] = (NT[t] || 0) + 1;
+    NV_CCC[v.cod + '|' + t] = (NV_CCC[v.cod + '|' + t] || 0) + 1;
   }
 }
 armarNT();
